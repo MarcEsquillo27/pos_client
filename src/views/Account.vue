@@ -280,7 +280,7 @@
 </template>
 
 <script>
-import { ACCOUNT_TYPES, defaultAccess, enforceAccess, inferAccountType, isAdminModule } from "../functions/accountAccess";
+import { ACCOUNT_TYPES, defaultAccess, enforceAccess, hasAnyPermission, inferAccountType, isAdminModule } from "../functions/accountAccess";
 import axios from "axios";
 import moment from "moment";
 import _ from "lodash";
@@ -423,6 +423,11 @@ export default {
     },
     enforceAccountAccess() {
       this.tableData = enforceAccess(this.accountType, this.tableData);
+    },
+    accessHasPermission() {
+      if (hasAnyPermission(this.tableData)) return true;
+      Swal.fire("Select at least one permission", "An account must have at least one access right.", "error");
+      return false;
     },
     viewAccessDialog(access) {
       this.openAccess = true;
@@ -579,6 +584,7 @@ export default {
     },
     updateInventory(val) {
       this.enforceAccountAccess();
+      if (!this.accessHasPermission()) return false;
 
       const accountData = { ...val, access: this.tableData };
       delete accountData.password;
@@ -658,6 +664,7 @@ export default {
         return false;
       }
       this.enforceAccountAccess();
+      if (!this.accessHasPermission()) return false;
       console.log(this.tableData);
       this.insertItem.access = this.tableData;
       let add_data = this.insertItem;

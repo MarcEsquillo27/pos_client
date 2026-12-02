@@ -1,5 +1,5 @@
 /* eslint-env jest */
-import { defaultAccess, enforceAccess, inferAccountType, isAdminModule } from "../functions/accountAccess";
+import { defaultAccess, enforceAccess, hasAnyPermission, inferAccountType, isAdminModule } from "../functions/accountAccess";
 
 test("Admin selects every permission and restores unchecked permissions before saving", () => {
   const access = defaultAccess("Admin");
@@ -32,4 +32,11 @@ test("saved presets reopen with their selected account type", () => {
   expect(inferAccountType(defaultAccess("Admin"))).toBe("Admin");
   expect(inferAccountType(defaultAccess("Cashier"))).toBe("Cashier");
   expect(inferAccountType(enforceAccess("Cashier", defaultAccess("Admin")))).toBe("Cashier");
+});
+
+test("an account with every permission cleared has no permissions", () => {
+  const access = defaultAccess("Cashier");
+  expect(hasAnyPermission(access)).toBe(true);
+  access.forEach((row) => Object.keys(row.accessRights).forEach((key) => { row.accessRights[key] = false; }));
+  expect(hasAnyPermission(enforceAccess("Cashier", access))).toBe(false);
 });

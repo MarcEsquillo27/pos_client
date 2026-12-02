@@ -41,3 +41,7 @@ export function inferAccountType(access) {
   });
   return hasFullAccess ? "Admin" : "Cashier";
 }
+
+export function hasAnyPermission(access) {
+  return access.some((row) => PERMISSIONS.some((permission) => row.accessRights?.[permission] === true));
+}
