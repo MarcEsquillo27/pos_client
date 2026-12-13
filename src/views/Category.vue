@@ -267,13 +267,18 @@ export default {
       let confirmation = confirm("Are you sure you want to delete?");
       if (confirmation) {
         axios
-        .post(`${this.apiUrl}/category/api/deleteCategory/${val.id}`, {
+        .post(`${this.apiUrl}/category/api/deleteCategory/${val.id}`, null, {
           headers: {
             authorization: `Bearer ${secret_key(this.$store.state.storedEmp.token)}`, // Assuming Bearer token
           },
         })
-        alert("Delete Successfully")
-        location.reload();
+        .then(() => {
+          alert("Delete Successfully")
+          location.reload();
+        })
+        .catch((err) => {
+          alert(err.response?.data?.message || "Unable to delete the category.");
+        });
 
       }
    

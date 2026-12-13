@@ -20,12 +20,18 @@ const httpRequest = {
   getStore(token,paperPrint){
     return Promise.resolve(
       axios
-      .put(`${apiUrl}/storename/api/updateRecieptStore/1/${paperPrint}`, {
+      // PUT has no body here; the auth header must go in the config (3rd argument).
+      .put(`${apiUrl}/storename/api/updateRecieptStore/1/${paperPrint}`, null, {
         headers: {
           authorization: `Bearer ${secret_key(token)}`, // Assuming Bearer token
         },
       })
     )
+  },
+
+  // Called by newPOS.vue after printing a receipt.
+  updateReciept(token, paperPrint) {
+    return this.getStore(token, paperPrint);
   }
 
 

@@ -35,7 +35,7 @@
                   </v-col>
                 </v-row>
               </v-card-text>
-              <div class="app-version">v1.0.0+5</div>
+              <div class="app-version">v1.0.0+6</div>
             </v-card>
           </v-col>
         </v-row>

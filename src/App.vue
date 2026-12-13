@@ -126,9 +126,11 @@ export default {
 
   methods: {
     getStoreDetails() {
+     // The store API requires login; skip it on the login page.
+     if (!this.$store.state.storedEmp.token) return;
      getStore.getStoreData(this.$store.state.storedEmp.token).then((res)=>{
       this.store_name = res.data[0].store_name
-     })
+     }).catch((err) => console.error("Unable to load store details", err));
     },
     
     saveReceiptStock(){

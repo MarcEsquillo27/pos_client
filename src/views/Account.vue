@@ -27,7 +27,8 @@
                 <th style="color: white">Name</th>
                 <th style="color: white">Username</th>
                 <th style="color: white">Acces Right</th>
-                <th style="color: white" colspan="2">Action</th>
+                <th style="color: white">Action</th>
+                <th style="color: white">Status</th>
               </tr>
             </thead>
             <tbody>
@@ -60,14 +61,18 @@
                   >
                 </td>
                 <td>
-                  <v-icon
+                  <v-switch
                     :style="
-                      hasAccess('Account Registration', 'delete') ? '' : 'display:none;'
+                      hasAccess('Account Registration', 'edit') ? '' : 'display:none;'
                     "
-                    color="error"
-                    @click="deleteAccount(items)"
-                    >mdi-delete</v-icon
-                  >
+                    :input-value="items.status !== 'inactive'"
+                    :label="items.status === 'inactive' ? 'Inactive' : 'Active'"
+                    color="success"
+                    hide-details
+                    dense
+                    class="mt-0 pt-0"
+                    @change="setStatus(items, $event)"
+                  ></v-switch>
                 </td>
               </tr>
             </tbody>
@@ -497,32 +502,70 @@ export default {
       //  totalCapital = val.salesPrice - val.originalPrice
       return !totalCapital ? 0 : totalCapital;
     },
-    deleteAccount(val) {
-      console.log(val);
-      Swal.fire({
-        title: "Are you sure?",
-        text: "You won't be able to revert this!",
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonColor: "#3085d6",
-        cancelButtonColor: "#d33",
-        confirmButtonText: "Yes, delete it!",
-      }).then((result) => {
-        if (result.isConfirmed) {
-          Swal.fire({
-            title: "Deleted!",
-            text: "The Account has been deleted.",
-            icon: "success",
-          });
+    async setStatus(val, isActive) {
+      const newStatus = isActive ? "active" : "inactive";
 
-          axios.post(`${this.apiUrl}/account/api/deleteAccount`, val, {
-            headers: {
-              authorization: `Bearer ${secret_key(this.$store.state.storedEmp.token)}`, // Assuming Bearer token
-            },
-          });
-          window.location.reload();
+      // Confirm before deactivating; activating is applied immediately.
+      if (newStatus === "inactive") {
+        const result = await Swal.fire({
+          title: "Deactivate this account?",
+          text: `${val.username} will no longer be able to log in until reactivated.`,
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonColor: "#d33",
+          cancelButtonColor: "#3085d6",
+          confirmButtonText: "Yes, deactivate",
+        });
+        if (!result.isConfirmed) {
+          // User cancelled: resync the switch with the server state.
+          this.getAllProducts();
+          return;
         }
-      });
+      }
+
+      try {
+        // The server rejects self-deactivation and missing permissions.
+        await axios.post(
+          `${this.apiUrl}/account/api/setStatus`,
+          { id: val.id, status: newStatus },
+          {
+            headers: {
+              authorization: `Bearer ${secret_key(this.$store.state.storedEmp.token)}`,
+            },
+          }
+        );
+
+        const audit_logs = {
+          action: newStatus === "active" ? "Activate Account" : "Deactivate Account",
+          description: `${newStatus === "active" ? "Activated" : "Deactivated"} Employee: ${val.username}`,
+          quantity: 1,
+          drawer_link: `Accounts`,
+          date: moment().format("YYYY-MM-DD hh:mm:ss"),
+          transaction_by: this.$store.state.storedEmp.userdetails[0].fullname,
+        };
+        axios.post(`${this.apiUrl}/audit/api/addLogs`, audit_logs, {
+          headers: {
+            authorization: `Bearer ${secret_key(this.$store.state.storedEmp.token)}`,
+          },
+        });
+
+        Swal.fire({
+          title: newStatus === "active" ? "Activated" : "Deactivated",
+          text: `The account has been ${newStatus === "active" ? "activated" : "deactivated"}.`,
+          icon: "success",
+          timer: 1500,
+          showConfirmButton: false,
+        });
+        this.getAllProducts();
+      } catch (err) {
+        Swal.fire(
+          "Unable to update status",
+          err.response?.data?.message || "Please try again.",
+          "error"
+        );
+        // Resync the switch with the server's actual state.
+        this.getAllProducts();
+      }
     },
     editInventory(val) {
       const access = typeof val.access === "string" ? JSON.parse(val.access) : val.access;
@@ -616,7 +659,7 @@ export default {
           this.getAllProducts();
         })
         .catch((err) => {
-          alert(err);
+          Swal.fire("Unable to update account", err.response?.data?.message || String(err), "error");
         });
     },
     openChangePasswordDialog() {
@@ -700,7 +743,7 @@ export default {
             });
         })
         .catch((err) => {
-          alert(err);
+          Swal.fire("Unable to save account", err.response?.data?.message || String(err), "error");
         });
     },
   },
